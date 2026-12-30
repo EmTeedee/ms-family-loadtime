@@ -1,5 +1,5 @@
-# Run in an elevated PowerShell from this folder. Set up each game first or afterwards,
-# see games\<game>\README.md.
+# Run in an elevated PowerShell from this folder. Afterwards set up each game with
+# games\<game>\install.ps1, which adds it to config.json.
 $ErrorActionPreference = 'Stop'
 $app  = "$env:ProgramFiles\GameLoadService"
 $data = "$env:ProgramData\GameLoadService"
