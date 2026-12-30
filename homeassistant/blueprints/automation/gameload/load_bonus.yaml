@@ -1,7 +1,8 @@
 blueprint:
   name: Game loading bonus
   description: >-
-    Gives a child back the time their games spent loading, in 15 minute steps. While an extension
+    Gives a child back the time their games spent loading, in 15 minute steps: the first after
+    7.5 minutes of loading in a day, then one for every further 15 minutes. While an extension
     is running it moves its end; otherwise it raises today's Microsoft Family Safety limit and takes
     that back after midnight. Your limits stay where you set them. Create one automation per child;
     it covers every computer that child plays on.
@@ -160,7 +161,8 @@ actions:
       total: >-
         {{ min(daily_cap * 60,
                seconds + max(0, min(load_cap * 60, trigger.payload_json.seconds | int(0)))) }}
-      step: "{{ (total // 900 - seconds // 900) * 15 }}"
+      # Rounded to the nearest 15 minutes: the first step is earned after 7.5 minutes
+      step: "{{ ((total + 450) // 900 - (seconds + 450) // 900) * 15 }}"
       until: "{{ state_attr(allowed_now, 'override_until') }}"
       extension: >-
         {{ state_attr(allowed_now, 'override') == 'allowUntil' and until is not none

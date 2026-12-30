@@ -13,3 +13,4 @@
 - Each load is one MQTT message with all its values.
 - Family Safety is the only place limits are set. The blueprint adds to the current limit or to a
   running extension, and takes a limit bonus back after midnight.
+- The day's loading time is rounded to the nearest 15 minutes (first step at 7.5 minutes).

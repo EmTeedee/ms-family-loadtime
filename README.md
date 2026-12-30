@@ -56,6 +56,9 @@ Each credited load is one MQTT message on `gameload/<pc>/load`:
    `configuration.yaml`), then one **Game loading bonus** automation per child (see
    `automations.yaml`).
 
+Loading time is added up over the day and rounded to the nearest 15 minutes: 15 minutes are
+granted after 7.5 minutes of loading, then 15 more after 22.5, and so on up to the daily cap.
+
 The bonus moves the end of a running extension, or else raises today's limit and takes that back
 after midnight. Limits are only set in Family Safety. HAFamilySafety reads from Microsoft every
 few minutes, so a change you made just before a load can be overwritten.
