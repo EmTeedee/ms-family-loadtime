@@ -28,6 +28,10 @@ Slow-loading games use up screen time set with Microsoft Family Safety. Add that
 - Upstream HAFamilySafety now has add_time_bonus (Windows too). It is "extra time from now",
   apparently not added to the daily allowance, so the automation is unchanged. To be decided.
 
+- Games now live in games/<name>/ (mod, build.ps1, README). Timberborn added: startup and
+  savegame loads. Signal protocol: 'S' = startup done, 'L' ... 'E' = savegame load.
+- Real Timberborn 1.1.2 startup reached the broker (10 s). A real savegame load is not tested.
+
 ## Next steps
 1. (done) Build the service.
 2. (done) Build the KSP mod against KSP's DLLs.
