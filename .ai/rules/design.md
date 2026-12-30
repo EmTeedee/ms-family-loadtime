@@ -11,6 +11,7 @@
 - Each game has its own folder, `games/<name>/`, with its mod, `install.ps1` and `README.md`.
 - Games stay under Steam's control. Protecting their folders is optional.
 - Each load is one MQTT message with all its values.
+- The blueprint lives in `EmTeedee/hass-blueprints`; a change to the MQTT message needs a change there.
 - Family Safety is the only place limits are set. The blueprint adds to the current limit or to a
   running extension, and takes a limit bonus back after midnight.
 - The day's loading time is rounded to the nearest 15 minutes (first step at 7.5 minutes).

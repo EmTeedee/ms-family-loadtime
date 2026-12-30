@@ -2,7 +2,9 @@
 
 A small mod in each game signals the service, the service measures and publishes over MQTT,
 Home Assistant (with [HAFamilySafety](https://github.com/noiwid/HAFamilySafety), unofficial)
-gives the time back.
+gives the time back. The Home Assistant part is the
+[Game loading bonus blueprint](https://github.com/EmTeedee/hass-blueprints/tree/main/game-loading-bonus) in
+[EmTeedee/hass-blueprints](https://github.com/EmTeedee/hass-blueprints).
 
 Slow-loading games such as Kerbal Space Program or Timberborn use up screen time set with Microsoft Family
 Safety. This adds the loading time back.
@@ -38,7 +40,7 @@ Each credited load is one MQTT message on `gameload/<pc>/load`:
 {"event_id": "...", "account": "...", "windows_user": "...", "game": "Timberborn", "kind": "savegame", "seconds": 42}
 ```
 
-- Automations: trigger on that topic (as the blueprint in `homeassistant/blueprints/` does).
+- Automations: trigger on that topic (as the [Game loading bonus blueprint](https://github.com/EmTeedee/hass-blueprints/tree/main/game-loading-bonus) does).
 - **Last load** sensor: the seconds, with account, game and kind as attributes.
 - **&lt;game&gt; &lt;kind&gt; load time** sensors: created on the first such load, for history graphs.
 
@@ -51,10 +53,11 @@ Each credited load is one MQTT message on `gameload/<pc>/load`:
 2. Set a BIOS password, block boot from USB, keep Secure Boot and BitLocker on.
 3. Create the MQTT user, then install the service (needs the .NET 8 SDK).
 4. Set up each game with `games/<name>/install.ps1`, as described in its folder.
-5. In Home Assistant, copy `homeassistant/blueprints/automation/gameload/` to
-   `config/blueprints/automation/gameload/`. Create a text helper per child (see
-   `configuration.yaml`), then one **Game loading bonus** automation per child (see
-   `automations.yaml`).
+5. In Home Assistant, follow the setup of the
+   [Game loading bonus blueprint](https://github.com/EmTeedee/hass-blueprints/tree/main/game-loading-bonus): import it, create a text
+   helper per child (see [configuration.yaml](homeassistant/configuration.yaml)), then one
+   **Game loading bonus** automation per child (see
+   [automations.yaml](homeassistant/automations.yaml)).
 
 Loading time is added up over the day and rounded to the nearest 15 minutes: 15 minutes are
 granted after 7.5 minutes of loading, then 15 more after 22.5, and so on up to the daily cap.

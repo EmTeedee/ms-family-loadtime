@@ -7,7 +7,7 @@
 - Real KSP and Timberborn 1.1.2 startups reached an MQTT broker. A real savegame load is not tested.
 - Not tested: running as a Windows service, Microsoft account lookup, `install.ps1`,
   the game installers' `-Protect`, the sensors in Home Assistant, the real HAFamilySafety integration.
-- The blueprint (one automation per child) is tested in a throwaway Home Assistant with a
+- The blueprint (now in `EmTeedee/hass-blueprints`, `game-loading-bonus/`; one automation per child) is tested in a throwaway Home Assistant with a
   stand-in: accounts, caps, limits, extensions, taking the bonus back.
 - Not known on a real account: whether app-granted extensions show in "Windows Allowed Now", and
   how `add_time_bonus` with a later end behaves.
