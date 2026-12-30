@@ -1,7 +1,24 @@
 # Game loading bonus
 
 The KSP mod signals the service, the service measures and publishes over MQTT,
-Home Assistant (with HAFamilySafety) raises today's limit.
+Home Assistant (with [HAFamilySafety](https://github.com/noiwid/HAFamilySafety), unofficial)
+raises today's limit.
+
+Slow-loading games such as Kerbal Space Program use up screen time set with Microsoft Family
+Safety. This adds the loading time back.
+
+## AI disclosure
+This project was written with AI. The first version of the code, configuration and documentation
+was generated in a Claude chat (Anthropic). Claude Code (model Claude Sonnet 5.6) then built,
+tested and changed it, and wrote parts of the documentation. Review it yourself before relying
+on it, above all the tamper protection.
+
+## Status
+Experimental.
+- Tested: the service build, and a real KSP start that reached an MQTT broker through the mod
+  and the service (run from a console).
+- Not tested: running as a Windows service, `install.ps1`, the Microsoft account lookup, and the
+  Home Assistant entities and automations.
 
 ## Setup
 1. Make the child a standard (non-admin) Windows user. Everything depends on this.
@@ -16,7 +33,8 @@ Home Assistant (with HAFamilySafety) raises today's limit.
 ## What is protected
 - MQTT password: readable by administrators and SYSTEM only.
 - Service: a standard user cannot stop or replace it.
-- Account name: read from HKLM, not from anything the child can edit.
+- Account name: the Microsoft account read from HKLM, not from anything the child can edit.
+  Without one, the Windows account name is sent.
 - Signal: accepted only from the KSP executable at the configured path.
 - Duration: measured by the service and capped; cooldown between credits;
   daily cap in Home Assistant.
@@ -32,3 +50,9 @@ MQTT on port 1883 is unencrypted; use TLS if your network is not trusted.
   (their PluginData or cache files), never to all of GameData.
   ModuleManager's cache is one: if it cannot be written, loading gets slower.
 - As the child, try to edit config.json, stop the service and add a file to GameData.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md), including the rules on AI use.
+
+## License
+[MIT](LICENSE)
