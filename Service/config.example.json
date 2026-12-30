@@ -3,7 +3,11 @@
   "Port": 1883,
   "User": "gameload-kidpc",
   "Password": "CHANGE-ME",
-  "GameExe": "C:\\Program Files\\KSP\\KSP_x64.exe",
-  "MaxSeconds": 900,
-  "CooldownMinutes": 20
+  "Games": [
+    { "Exe": "C:\\Program Files\\KSP\\KSP_x64.exe", "MaxStartupSeconds": 900 },
+    { "Exe": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Timberborn\\Timberborn.exe", "MaxStartupSeconds": 180 }
+  ],
+  "MaxSavegameSeconds": 900,
+  "CooldownMinutes": 20,
+  "SavegameCooldownMinutes": 1
 }

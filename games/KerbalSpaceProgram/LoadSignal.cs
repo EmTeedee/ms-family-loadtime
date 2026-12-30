@@ -13,6 +13,7 @@ public class LoadSignal : MonoBehaviour
             using (var pipe = new NamedPipeClientStream(".", "gameload", PipeDirection.InOut))
             {
                 pipe.Connect(2000);
+                pipe.WriteByte((byte)'S'); // startup finished
                 pipe.ReadByte(); // stay connected until the service has checked us
             }
         }

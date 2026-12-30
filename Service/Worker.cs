@@ -9,8 +9,9 @@ using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MQTTnet.Protocol;
 
-public record Config(string Host, int Port, string User, string Password,
-                     string GameExe, int MaxSeconds, int CooldownMinutes);
+public record Game(string Exe, int MaxStartupSeconds);
+public record Config(string Host, int Port, string User, string Password, Game[] Games,
+                     int MaxSavegameSeconds, int CooldownMinutes, int SavegameCooldownMinutes);
 
 public class Worker(ILogger<Worker> log) : BackgroundService
 {
@@ -21,8 +22,8 @@ public class Worker(ILogger<Worker> log) : BackgroundService
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "GameLoadService", "config.json")))!;
     readonly IMqttClient mqtt = new MqttClientFactory().CreateMqttClient();
-    readonly HashSet<(int, DateTime)> credited = new();
-    long lastCredit = long.MinValue;
+    readonly HashSet<(int, DateTime)> startupCredited = new();
+    readonly Dictionary<(string Game, string Kind), long> lastCredit = new();
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -64,39 +65,75 @@ public class Worker(ILogger<Worker> log) : BackgroundService
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, acl);
         await pipe.WaitForConnectionAsync(stop);
 
-        // The connection itself is the signal. Nothing the client says is trusted.
+        // The client is trusted with one thing only: saying which kind of load this is.
+        // Who it is and how long it took is found out here.
         if (!Native.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid))
             throw new System.ComponentModel.Win32Exception();
-        using var game = Process.GetProcessById((int)pid);
-        var path = game.MainModule!.FileName;
-        if (!string.Equals(path, cfg.GameExe, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Unexpected program: {path}");
+        using var process = Process.GetProcessById((int)pid);
+        var path = process.MainModule!.FileName;
+        var game = cfg.Games.FirstOrDefault(g => string.Equals(path, g.Exe, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Unexpected program: {path}");
+        var name = Path.GetFileNameWithoutExtension(path);
 
-        var seconds = (int)Math.Clamp((DateTime.Now - game.StartTime).TotalSeconds, 0, cfg.MaxSeconds);
-        var cooling = lastCredit != long.MinValue &&
-                      Environment.TickCount64 - lastCredit < cfg.CooldownMinutes * 60_000L;
-        if (!cooling && mqtt.IsConnected && credited.Add((game.Id, game.StartTime)))
+        switch (await ReadByte(pipe, TimeSpan.FromSeconds(10), stop))
         {
-            var (user, account) = Native.Identify(game);
-            var name = Path.GetFileNameWithoutExtension(path);
-            // One message with everything, so HA never sees values from different loads
-            var load = JsonSerializer.Serialize(new
-            {
-                event_id = Guid.NewGuid(),
-                account = account ?? user, // Windows account name if there is no Microsoft account
-                windows_user = user,
-                game = name,
-                seconds
-            });
-            await Publish($"{Base}/load", load, false, stop);
+            case 'S': // the game has started: measured from process start, once per process
+                var startup = (DateTime.Now - process.StartTime).TotalSeconds;
+                if (mqtt.IsConnected && !startupCredited.Contains((process.Id, process.StartTime)) &&
+                    await Credit(process, name, "startup", Math.Min(startup, game.MaxStartupSeconds),
+                                 cfg.CooldownMinutes, stop))
+                    startupCredited.Add((process.Id, process.StartTime));
+                if (pipe.IsConnected) await pipe.WriteAsync(new byte[] { 1 }, stop);
+                break;
 
-            // A sensor per program, so HA keeps a load time history for each
-            var key = "game_" + Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9_-]", "_");
-            await AnnounceLoadSensor(key, $"{name} load time", $"{Base}/{key}", stop);
-            await Publish($"{Base}/{key}", load, true, stop);
-            lastCredit = Environment.TickCount64;
+            case 'L': // a savegame starts loading: measured until the client says it is done
+                var watch = Stopwatch.StartNew();
+                if (await ReadByte(pipe, TimeSpan.FromSeconds(cfg.MaxSavegameSeconds), stop) != 'E')
+                    throw new InvalidOperationException($"{name}: savegame load never finished");
+                if (mqtt.IsConnected)
+                    await Credit(process, name, "savegame", watch.Elapsed.TotalSeconds,
+                                 cfg.SavegameCooldownMinutes, stop);
+                break;
+
+            default:
+                throw new InvalidOperationException($"{name}: unknown signal");
         }
-        if (pipe.IsConnected) await pipe.WriteAsync(new byte[] { 1 }, stop);
+    }
+
+    static async Task<int> ReadByte(Stream pipe, TimeSpan timeout, CancellationToken stop)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(timeout);
+        var buffer = new byte[1];
+        return await pipe.ReadAsync(buffer, limit.Token) == 1 ? buffer[0] : -1;
+    }
+
+    async Task<bool> Credit(Process process, string name, string kind, double duration,
+                            int cooldownMinutes, CancellationToken stop)
+    {
+        if (lastCredit.TryGetValue((name, kind), out var last) &&
+            Environment.TickCount64 - last < cooldownMinutes * 60_000L)
+            return false;
+
+        var (user, account) = Native.Identify(process);
+        // One message with everything, so HA never sees values from different loads
+        var load = JsonSerializer.Serialize(new
+        {
+            event_id = Guid.NewGuid(),
+            account = account ?? user, // Windows account name if there is no Microsoft account
+            windows_user = user,
+            game = name,
+            kind,
+            seconds = (int)Math.Round(Math.Max(duration, 0))
+        });
+        await Publish($"{Base}/load", load, false, stop);
+
+        // A sensor per game and kind, so HA keeps a load time history for each
+        var key = "game_" + Regex.Replace($"{name}_{kind}".ToLowerInvariant(), "[^a-z0-9_-]", "_");
+        await AnnounceLoadSensor(key, $"{name} {kind} load time", $"{Base}/{key}", stop);
+        await Publish($"{Base}/{key}", load, true, stop);
+        lastCredit[(name, kind)] = Environment.TickCount64;
+        return true;
     }
 
     async Task KeepConnected(CancellationToken stop)
