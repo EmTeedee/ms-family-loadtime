@@ -6,11 +6,13 @@
   message, retained status, savegame signals with a stand-in program.
 - Real KSP and Timberborn 1.1.2 startups reached an MQTT broker. A real savegame load is not tested.
 - Not tested: running as a Windows service, Microsoft account lookup, `install.ps1`,
-  `protect.ps1`, entities and automations in Home Assistant.
-- HAFamilySafety now has `add_time_bonus` (Windows too). It is "extra time from now", apparently
-  not added to the daily allowance, so the automation is unchanged. To be decided.
+  the game installers' `-Protect`, the sensors in Home Assistant, the real HAFamilySafety integration.
+- The blueprint (one automation per child) is tested in a throwaway Home Assistant with a
+  stand-in: accounts, caps, limits, extensions, taking the bonus back.
+- Not known on a real account: whether app-granted extensions show in "Windows Allowed Now", and
+  how `add_time_bonus` with a later end behaves.
 
 ## Next steps
-1. Check that a manual limit change reaches the logged-in PC mid-session. The automation raises
-   today's allowance with `set_screentime_limit` and restores it at 00:01.
-2. Fill in PC name, account, account ID and base allowances; run the tests in `README.md`.
+1. Check on a real account that a limit change reaches the logged-in PC mid-session, and that
+   moving an extension works.
+2. Fill in the accounts and entities in the automations; run the tests in `README.md`.

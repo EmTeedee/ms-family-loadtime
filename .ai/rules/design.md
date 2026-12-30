@@ -8,5 +8,8 @@
   Home Assistant applies a daily cap.
 - Signal protocol: the client writes `S` when startup has finished, or `L` when a savegame load
   starts and `E` when it ends.
-- Each game has its own folder, `games/<name>/`, with its mod, `build.ps1` and `README.md`.
+- Each game has its own folder, `games/<name>/`, with its mod, `install.ps1` and `README.md`.
+- Games stay under Steam's control. Protecting their folders is optional.
 - Each load is one MQTT message with all its values.
+- Family Safety is the only place limits are set. The blueprint adds to the current limit or to a
+  running extension, and takes a limit bonus back after midnight.
