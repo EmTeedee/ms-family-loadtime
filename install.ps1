@@ -1,14 +1,29 @@
-# Run in an elevated PowerShell from this folder. Afterwards set up each game with
+# Run in an elevated PowerShell. Needs the .NET SDK 8 or newer. Afterwards set up each game with
 # games\<game>\install.ps1, which adds it to config.json.
 $ErrorActionPreference = 'Stop'
 $app  = "$env:ProgramFiles\GameLoadService"
 $data = "$env:ProgramData\GameLoadService"
 
-dotnet publish Service -c Release -r win-x64 --self-contained -o $app
+# Building the service needs the .NET SDK, version 8 or newer. The runtime alone is not enough.
+$sdks = if (Get-Command dotnet -ErrorAction SilentlyContinue) { @(dotnet --list-sdks) } else { @() }
+if (-not ($sdks | Where-Object { [int]($_ -split '\.')[0] -ge 8 })) {
+    $found = if ($sdks) { ($sdks | ForEach-Object { ($_ -split ' ')[0] }) -join ', ' } else { 'none' }
+    Write-Host @"
+The .NET SDK 8 or newer is needed to build the service. Found: $found
+
+Install it, open a new administrator PowerShell and run this script again:
+  winget install Microsoft.DotNet.SDK.8
+or download it from https://dotnet.microsoft.com/download/dotnet/8.0
+"@ -ForegroundColor Yellow
+    exit 1
+}
+
+dotnet publish "$PSScriptRoot\Service" -c Release -r win-x64 --self-contained -o $app
+if ($LASTEXITCODE) { throw 'Building the service failed, nothing was installed. See the messages above.' }
 New-Item -ItemType Directory -Force $data | Out-Null
 # SIDs instead of names, so this works on German Windows: Administrators and SYSTEM only
 icacls $data /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F"
-if (-not (Test-Path "$data\config.json")) { Copy-Item Service\config.example.json "$data\config.json" }
+if (-not (Test-Path "$data\config.json")) { Copy-Item "$PSScriptRoot\Service\config.example.json" "$data\config.json" }
 Read-Host "Edit $data\config.json, then press Enter"
 
 New-Service -Name GameLoadService -BinaryPathName "`"$app\GameLoadService.exe`"" -StartupType Automatic
