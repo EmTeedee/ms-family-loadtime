@@ -12,15 +12,16 @@
       target: {entity_id: input_text.gameload_last_event}
       data: {value: "{{ trigger.payload_json.event_id }}"}
     - action: input_number.set_value
-      target: {entity_id: input_number.gameload_minutes}
+      target: {entity_id: input_number.gameload_seconds}
       data:
+        # Seconds, so that many short savegame loads add up too. 15 min per load, 45 min a day.
         value: >
-          {{ min(45, states('input_number.gameload_minutes') | int
-             + max(0, min(15, (trigger.payload_json.seconds / 60) | round | int))) }}
+          {{ min(2700, states('input_number.gameload_seconds') | int
+             + max(0, min(900, trigger.payload_json.seconds | int))) }}
     - variables:
         base: [180, 120, 120, 120, 120, 120, 180]  # minutes, Sunday first
         day: "{{ now().isoweekday() % 7 }}"
-        total: "{{ base[day | int] + (states('input_number.gameload_minutes') | int // 15) * 15 }}"
+        total: "{{ base[day | int] + (states('input_number.gameload_seconds') | int // 900) * 15 }}"
     - action: microsoft_family_safety.set_screentime_limit
       data:
         account_id: "CHILD_ACCOUNT_ID"
@@ -43,7 +44,7 @@
         hours: "{{ base[day | int] // 60 }}"
         minutes: "{{ base[day | int] % 60 }}"
     - action: input_number.set_value
-      target: {entity_id: input_number.gameload_minutes}
+      target: {entity_id: input_number.gameload_seconds}
       data: {value: 0}
 
 # Fires if the service is killed or the PC loses power or network
