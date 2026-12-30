@@ -1,0 +1,190 @@
+blueprint:
+  name: Game loading bonus
+  description: >-
+    Gives a child back the time their games spent loading, in 15 minute steps. While an extension
+    is running it moves its end; otherwise it raises today's Microsoft Family Safety limit and takes
+    that back after midnight. Your limits stay where you set them. Create one automation per child;
+    it covers every computer that child plays on.
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    accounts:
+      name: Account names
+      description: >-
+        As reported by the service: the Microsoft account e-mail, or the Windows account name
+        (COMPUTER\name) without one. Add one entry per name.
+      selector:
+        text:
+          multiple: true
+    allowed_now:
+      name: Windows Allowed Now
+      description: The child's "Windows Allowed Now" sensor from HAFamilySafety.
+      selector:
+        entity:
+          domain: binary_sensor
+    sunday:
+      name: Sunday limit
+      description: The child's "Sunday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    monday:
+      name: Monday limit
+      description: The child's "Monday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    tuesday:
+      name: Tuesday limit
+      description: The child's "Tuesday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    wednesday:
+      name: Wednesday limit
+      description: The child's "Wednesday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    thursday:
+      name: Thursday limit
+      description: The child's "Thursday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    friday:
+      name: Friday limit
+      description: The child's "Friday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    saturday:
+      name: Saturday limit
+      description: The child's "Saturday Limit" number from HAFamilySafety (Windows).
+      selector:
+        entity:
+          domain: number
+    state_helper:
+      name: Bonus state
+      description: A text helper of this child's own, with a maximum length of 255.
+      selector:
+        entity:
+          domain: input_text
+    daily_cap:
+      name: Most bonus per day
+      default: 45
+      selector:
+        number: {min: 15, max: 240, step: 15, unit_of_measurement: min}
+    load_cap:
+      name: Most bonus per load
+      default: 15
+      selector:
+        number: {min: 1, max: 60, unit_of_measurement: min}
+
+mode: queued
+max: 20
+
+variables:
+  accounts: !input accounts
+  allowed_now: !input allowed_now
+  state_helper: !input state_helper
+  daily_cap: !input daily_cap
+  load_cap: !input load_cap
+  limits: # Sunday first
+    - !input sunday
+    - !input monday
+    - !input tuesday
+    - !input wednesday
+    - !input thursday
+    - !input friday
+    - !input saturday
+
+triggers:
+  - trigger: mqtt
+    topic: gameload/+/load
+    id: load
+  # Takes back yesterday's bonus, at 00:01 or as soon after as possible
+  - trigger: time_pattern
+    minutes: 1
+  - trigger: homeassistant
+    event: start
+
+actions:
+  # State: date | loading seconds | minutes added to the limit | limit last written | last event
+  - variables:
+      state: "{{ states(state_helper).split('|') }}"
+      known: "{{ state | length == 5 }}"
+      date: "{{ now().date() | string }}"
+      stale: "{{ known and state[0] != date }}"
+      fresh: "{{ not known or stale }}"
+      seconds: "{{ 0 if fresh else state[1] | int }}"
+      added: "{{ 0 if fresh else state[2] | int }}"
+      written: "{{ 0 if fresh else state[3] | int }}"
+      last_event: "{{ state[4] if known else '' }}"
+
+  # A new day: take the bonus off the limit it was added to, unless a parent has changed it since
+  - if:
+      - "{{ stale and state[2] | int > 0 }}"
+    then:
+      - variables:
+          old_limit: "{{ limits[(strptime(state[0], '%Y-%m-%d').isoweekday()) % 7] }}"
+      - if:
+          - "{{ not has_value(old_limit) }}"
+        then:
+          - stop: The limit is unavailable, trying again later
+      - if:
+          - "{{ states(old_limit) | float | int == state[3] | int }}"
+        then:
+          - action: number.set_value
+            target: {entity_id: "{{ old_limit }}"}
+            data: {value: "{{ state[3] | int - state[2] | int }}"}
+  - if:
+      - "{{ stale }}"
+    then:
+      - action: input_text.set_value
+        target: {entity_id: !input state_helper}
+        data: {value: "{{ date }}|0|0|0|{{ last_event }}"}
+
+  - condition: template
+    value_template: >-
+      {{ trigger.id == 'load'
+         and trigger.payload_json.account | lower in accounts | map('lower') | list
+         and trigger.payload_json.event_id != last_event }}
+  - variables:
+      today: "{{ limits[now().isoweekday() % 7] }}"
+  # Write nothing on guesses
+  - condition: template
+    value_template: "{{ has_value(today) and has_value(allowed_now) }}"
+  - variables:
+      total: >-
+        {{ min(daily_cap * 60,
+               seconds + max(0, min(load_cap * 60, trigger.payload_json.seconds | int(0)))) }}
+      step: "{{ (total // 900 - seconds // 900) * 15 }}"
+      until: "{{ state_attr(allowed_now, 'override_until') }}"
+      extension: >-
+        {{ state_attr(allowed_now, 'override') == 'allowUntil' and until is not none
+           and as_datetime(until) > now() }}
+      limit: "{{ states(today) | float | int }}"
+      raised: "{{ min(1440, limit + step) }}"
+  - choose:
+      - conditions: "{{ step > 0 and extension }}"
+        sequence:
+          - action: microsoft_family_safety.add_time_bonus
+            data:
+              entity_id: !input allowed_now
+              platform: Windows
+              until: "{{ (as_datetime(until) + timedelta(minutes=step)).isoformat() }}"
+      - conditions: "{{ step > 0 }}"
+        sequence:
+          - action: number.set_value
+            target: {entity_id: "{{ today }}"}
+            data: {value: "{{ raised }}"}
+          - variables:
+              added: "{{ added + raised - limit }}"
+              written: "{{ raised }}"
+  # Saved last: if the call above fails, the next load tries again
+  - action: input_text.set_value
+    target: {entity_id: !input state_helper}
+    data:
+      value: "{{ date }}|{{ total }}|{{ added }}|{{ written }}|{{ trigger.payload_json.event_id }}"

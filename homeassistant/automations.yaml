@@ -1,60 +1,45 @@
-# Change: kidpc (PC name in lower case), the account e-mail (Windows account name if not a Microsoft account), CHILD_ACCOUNT_ID, base.
-- alias: Game loading bonus
-  mode: queued
-  triggers:
-    - trigger: mqtt
-      topic: gameload/kidpc/load
-  conditions:
-    - "{{ trigger.payload_json.account | lower == 'child@example.com' }}"
-    - "{{ trigger.payload_json.event_id != states('input_text.gameload_last_event') }}"
-  actions:
-    - action: input_text.set_value
-      target: {entity_id: input_text.gameload_last_event}
-      data: {value: "{{ trigger.payload_json.event_id }}"}
-    - action: input_number.set_value
-      target: {entity_id: input_number.gameload_seconds}
-      data:
-        # Seconds, so that many short savegame loads add up too. 15 min per load, 45 min a day.
-        value: >
-          {{ min(2700, states('input_number.gameload_seconds') | int
-             + max(0, min(900, trigger.payload_json.seconds | int))) }}
-    - variables:
-        base: [180, 120, 120, 120, 120, 120, 180]  # minutes, Sunday first
-        day: "{{ now().isoweekday() % 7 }}"
-        total: "{{ base[day | int] + (states('input_number.gameload_seconds') | int // 900) * 15 }}"
-    - action: microsoft_family_safety.set_screentime_limit
-      data:
-        account_id: "CHILD_ACCOUNT_ID"
-        day_of_week: "{{ day | int }}"
-        hours: "{{ total | int // 60 }}"
-        minutes: "{{ total | int % 60 }}"
+# One automation per child, from blueprints/automation/gameload/load_bonus.yaml.
+# Change the accounts and pick each child's HAFamilySafety entities; the caps have defaults.
+- id: gameload_child1
+  alias: Game loading bonus child 1
+  use_blueprint:
+    path: gameload/load_bonus.yaml
+    input:
+      accounts: ["child1@example.com"]
+      allowed_now: binary_sensor.child1_windows_allowed_now
+      sunday: number.child1_sunday_limit
+      monday: number.child1_monday_limit
+      tuesday: number.child1_tuesday_limit
+      wednesday: number.child1_wednesday_limit
+      thursday: number.child1_thursday_limit
+      friday: number.child1_friday_limit
+      saturday: number.child1_saturday_limit
+      state_helper: input_text.gameload_state_child1
 
-- alias: Game loading bonus reset
-  triggers:
-    - trigger: time
-      at: "00:01:00"
-  actions:
-    - variables:
-        base: [180, 120, 120, 120, 120, 120, 180]
-        day: "{{ (now().isoweekday() - 1) % 7 }}"
-    - action: microsoft_family_safety.set_screentime_limit
-      data:
-        account_id: "CHILD_ACCOUNT_ID"
-        day_of_week: "{{ day | int }}"
-        hours: "{{ base[day | int] // 60 }}"
-        minutes: "{{ base[day | int] % 60 }}"
-    - action: input_number.set_value
-      target: {entity_id: input_number.gameload_seconds}
-      data: {value: 0}
+- id: gameload_child2
+  alias: Game loading bonus child 2
+  use_blueprint:
+    path: gameload/load_bonus.yaml
+    input:
+      accounts: ["child2@example.com", "KIDPC\\child2"]
+      allowed_now: binary_sensor.child2_windows_allowed_now
+      sunday: number.child2_sunday_limit
+      monday: number.child2_monday_limit
+      tuesday: number.child2_tuesday_limit
+      wednesday: number.child2_wednesday_limit
+      thursday: number.child2_thursday_limit
+      friday: number.child2_friday_limit
+      saturday: number.child2_saturday_limit
+      state_helper: input_text.gameload_state_child2
 
-# Fires if the service is killed or the PC loses power or network
+# Once for all computers: the service was killed, or the PC lost power or network
 - alias: Game loading service vanished
   triggers:
     - trigger: mqtt
-      topic: gameload/kidpc/status
+      topic: gameload/+/status
       payload: offline
   actions:
     - action: persistent_notification.create
       data:
         title: Game loading service
-        message: kidpc went offline without stopping cleanly.
+        message: "{{ trigger.topic.split('/')[1] }} went offline without stopping cleanly."

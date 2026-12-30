@@ -1,5 +1,6 @@
 # The PC's user may only write its own topics. Once ACLs are on,
 # add rules for your other MQTT users too, including Home Assistant's.
+# Repeat the block below for each computer.
 user gameload-kidpc
 topic write gameload/kidpc/#
 topic write homeassistant/sensor/gameload_kidpc/#

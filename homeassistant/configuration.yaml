@@ -1,9 +1,8 @@
-input_number:
-  gameload_seconds:
-    name: Loading seconds today
-    min: 0
-    max: 2700
-    step: 1
+# One helper per child
 input_text:
-  gameload_last_event:
-    name: Last load event
+  gameload_state_child1:
+    name: Game loading bonus state child 1
+    max: 255
+  gameload_state_child2:
+    name: Game loading bonus state child 2
+    max: 255
