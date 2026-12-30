@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
@@ -77,14 +78,22 @@ public class Worker(ILogger<Worker> log) : BackgroundService
         if (!cooling && mqtt.IsConnected && credited.Add((game.Id, game.StartTime)))
         {
             var (user, account) = Native.Identify(game);
-            await Publish($"{Base}/load", JsonSerializer.Serialize(new
+            var name = Path.GetFileNameWithoutExtension(path);
+            // One message with everything, so HA never sees values from different loads
+            var load = JsonSerializer.Serialize(new
             {
                 event_id = Guid.NewGuid(),
                 account = account ?? user, // Windows account name if there is no Microsoft account
                 windows_user = user,
-                game = Path.GetFileNameWithoutExtension(path),
+                game = name,
                 seconds
-            }), false, stop);
+            });
+            await Publish($"{Base}/load", load, false, stop);
+
+            // A sensor per program, so HA keeps a load time history for each
+            var key = "game_" + Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9_-]", "_");
+            await AnnounceLoadSensor(key, $"{name} load time", $"{Base}/{key}", stop);
+            await Publish($"{Base}/{key}", load, true, stop);
             lastCredit = Environment.TickCount64;
         }
         if (pipe.IsConnected) await pipe.WriteAsync(new byte[] { 1 }, stop);
@@ -119,26 +128,26 @@ public class Worker(ILogger<Worker> log) : BackgroundService
         }
     }
 
+    object Device => new { identifiers = new[] { $"gameload_{Pc}" }, name = $"Game loading {Pc}" };
+
+    // State is the duration in seconds; account and game are attributes of the same message
+    Task AnnounceLoadSensor(string key, string name, string topic, CancellationToken stop) =>
+        Publish($"homeassistant/sensor/gameload_{Pc}/{key}/config", JsonSerializer.Serialize(new
+        {
+            name,
+            unique_id = $"gameload_{Pc}_{key}",
+            state_topic = topic,
+            value_template = "{{ value_json.seconds }}",
+            unit_of_measurement = "s",
+            device_class = "duration",
+            state_class = "measurement",
+            json_attributes_topic = topic,
+            device = Device
+        }), true, stop);
+
     async Task Announce(CancellationToken stop)
     {
-        var device = new { identifiers = new[] { $"gameload_{Pc}" }, name = $"Game loading {Pc}" };
-        async Task Sensor(string key, string name, string template, string? unit = null) =>
-            await Publish($"homeassistant/sensor/gameload_{Pc}/{key}/config", JsonSerializer.Serialize(new
-            {
-                name,
-                unique_id = $"gameload_{Pc}_{key}",
-                state_topic = $"{Base}/load",
-                value_template = template,
-                unit_of_measurement = unit,
-                json_attributes_topic = $"{Base}/load",
-                device
-            }, new JsonSerializerOptions
-            {
-                DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-            }), true, stop);
-
-        await Sensor("account", "Account", "{{ value_json.account }}");
-        await Sensor("seconds", "Last load time", "{{ value_json.seconds }}", "s");
+        await AnnounceLoadSensor("last_load", "Last load", $"{Base}/load", stop);
         await Publish($"homeassistant/binary_sensor/gameload_{Pc}/service/config", JsonSerializer.Serialize(new
         {
             name = "Service",
@@ -148,7 +157,7 @@ public class Worker(ILogger<Worker> log) : BackgroundService
             payload_on = "online",
             payload_off = "offline",
             value_template = "{{ 'online' if value == 'online' else 'offline' }}",
-            device
+            device = Device
         }), true, stop);
         await Publish($"{Base}/status", "online", true, stop);
     }

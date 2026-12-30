@@ -20,6 +20,19 @@ Experimental.
 - Not tested: running as a Windows service, `install.ps1`, the Microsoft account lookup, and the
   Home Assistant entities and automations.
 
+## In Home Assistant
+Each credited load is one MQTT message on `gameload/<pc>/load`:
+
+```json
+{"event_id": "...", "account": "...", "windows_user": "...", "game": "KSP_x64", "seconds": 72}
+```
+
+- Automations: trigger on that topic (as in `homeassistant/automations.yaml`).
+- **Last load** sensor: the seconds, with account and game as attributes.
+- **&lt;program&gt; load time** sensors: one per program, created on its first load, for history graphs.
+
+Loads within the cooldown are not reported. Times above `MaxSeconds` are reported as `MaxSeconds`.
+
 ## Setup
 1. Make the child a standard (non-admin) Windows user. Everything depends on this.
 2. Set a BIOS password, block boot from USB, keep Secure Boot and BitLocker on.
