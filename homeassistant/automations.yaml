@@ -1,9 +1,10 @@
-# One automation per child, from blueprints/automation/gameload/load_bonus.yaml.
+# One automation per child, from the blueprint imported from
+# https://github.com/EmTeedee/hass-blueprints/tree/main/game-loading-bonus
 # Change the accounts and pick each child's HAFamilySafety entities; the caps have defaults.
 - id: gameload_child1
   alias: Game loading bonus child 1
   use_blueprint:
-    path: gameload/load_bonus.yaml
+    path: EmTeedee/load_bonus.yaml
     input:
       accounts: ["child1@example.com"]
       allowed_now: binary_sensor.child1_windows_allowed_now
@@ -19,7 +20,7 @@
 - id: gameload_child2
   alias: Game loading bonus child 2
   use_blueprint:
-    path: gameload/load_bonus.yaml
+    path: EmTeedee/load_bonus.yaml
     input:
       accounts: ["child2@example.com", "KIDPC\\child2"]
       allowed_now: binary_sensor.child2_windows_allowed_now
