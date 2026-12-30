@@ -1,4 +1,4 @@
-# Change: kidpc (PC name in lower case), the account e-mail, CHILD_ACCOUNT_ID, base.
+# Change: kidpc (PC name in lower case), the account e-mail (Windows account name if not a Microsoft account), CHILD_ACCOUNT_ID, base.
 - alias: Game loading bonus
   mode: queued
   triggers:
