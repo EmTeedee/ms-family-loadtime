@@ -26,12 +26,11 @@ Steam installed them.
 
 ## Status
 Experimental.
-- Tested with the service run from a console: a real KSP start and a real Timberborn start
-  reached an MQTT broker; savegame signals with a stand-in program.
-- Tested: the blueprint in a throwaway Home Assistant, with a stand-in for HAFamilySafety.
-- Not tested: a real Timberborn savegame load, running as a Windows service, `install.ps1`,
-  the game installers' `-Protect`, the Microsoft account lookup, the sensors in Home Assistant, and the real
-  HAFamilySafety integration.
+- Works on a child's PC with Home Assistant: the Windows service and updating it, the Microsoft
+  account lookup, KSP starts, Timberborn starts and savegame loads, and extending running extra
+  time.
+- Not tested: the game installers' `-Protect`, and, with the real HAFamilySafety integration,
+  the blueprint raising a daily limit and taking it back.
 
 ## In Home Assistant
 Each credited load is one MQTT message on `gameload/<pc>/load`:
@@ -87,11 +86,14 @@ powershell -ExecutionPolicy Bypass -File .\games\Timberborn\install.ps1 -User KI
 
 This changes no setting on the computer. Read a script before you run it this way.
 
+To update the service later, get the new files and run `install.ps1` again. It keeps your
+`config.json`.
+
 ## What is protected
 - MQTT password: readable by administrators and SYSTEM only.
 - Service: a standard user cannot stop or replace it.
-- Account name: the Microsoft account read from HKLM, not from anything the child can edit.
-  Without one, the Windows account name is sent.
+- Account name: the Microsoft account as Windows reports it for the user running the game,
+  not anything read from the child's own files. Without one, the Windows account name is sent.
 - Signal: accepted only from the game executables at the configured paths.
 - Duration: measured by the service and capped; cooldown between credits;
   daily cap in Home Assistant.
@@ -102,8 +104,8 @@ the signal while the game idles. The caps bound what that gains: 45 minutes a da
 MQTT on port 1883 is unencrypted; use TLS if your network is not trusted.
 
 ## Test
-- Raise the limit by hand first and check the PC picks it up mid-session.
-- Grant an extension, let a game load, and check that the end of the extension moves.
+- Let a game load without an extension, and check that today's limit goes up and is taken back
+  after midnight.
 - As the child, try to edit config.json, stop the service and add a mod to a game.
 
 ## Contributing

@@ -1,18 +1,15 @@
 # Status
 
 ## State (2026-12-30)
-- Service builds with 0 warnings.
-- Tested on Windows with the service run from a console: pipe, path check, cooldown, load
-  message, retained status, savegame signals with a stand-in program.
-- Real KSP and Timberborn 1.1.2 startups reached an MQTT broker. A real savegame load is not tested.
-- Not tested: running as a Windows service, Microsoft account lookup, `install.ps1`,
-  the game installers' `-Protect`, the sensors in Home Assistant, the real HAFamilySafety integration.
-- The blueprint (now in `EmTeedee/hass-blueprints`, `game-loading-bonus/`; one automation per child) is tested in a throwaway Home Assistant with a
-  stand-in: accounts, caps, limits, extensions, taking the bonus back.
-- Not known on a real account: whether app-granted extensions show in "Windows Allowed Now", and
-  how `add_time_bonus` with a later end behaves.
+- Working on a child's PC: the Windows service, updating it with `install.ps1`, the Microsoft
+  account lookup, KSP startup, Timberborn 1.1.2 startup and savegame load.
+- Working with the real HAFamilySafety integration: app-granted extra time shows in "Windows
+  Allowed Now", and a load message makes the blueprint move the end of it.
+- A limit change reaches the logged-in PC.
+- The blueprint is in `EmTeedee/hass-blueprints`, `game-loading-bonus/`.
+- A load that arrives while Home Assistant is still starting can be missed by the blueprint
+  (seen once, 0.2 s after the start; cause not proven).
 
-## Next steps
-1. Check on a real account that a limit change reaches the logged-in PC mid-session, and that
-   moving an extension works.
-2. Fill in the accounts and entities in the automations; run the tests in `README.md`.
+## Open
+- Not tested with the real integration: raising a daily limit and taking it back after midnight.
+- Not tested: the game installers' `-Protect` and `-Unprotect`.

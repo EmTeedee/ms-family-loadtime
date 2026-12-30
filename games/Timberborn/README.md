@@ -3,12 +3,18 @@
 Reports two load times: startup (process start to main menu) and savegame (loading a save or
 starting a new scenario, measured while the loading screen is shown).
 
-After installing the service, run in an administrator PowerShell, naming the account that plays
-(it must have signed in once):
+Mods live in each account's own Documents, so install once for each account. After installing the
+service, run both of these in an administrator PowerShell:
 
 ```powershell
+# once with the administrator account: adds the game to the service's config
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+
+# then once for each child who plays (the account must have signed in once)
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -User KIDPC\child
 ```
+
+If Documents is redirected, to OneDrive for example, have that child signed in during their run.
 
 It finds the game through Steam (or pass `-GameDir`), puts the mod into that account's
 `Documents\Timberborn\Mods\LoadSignal` (or pass `-DocumentsDir`) and adds the game to the service.
