@@ -1,0 +1,7 @@
+{
+  "Name": "Load signal",
+  "Version": "1.0",
+  "Id": "LoadSignal",
+  "MinimumGameVersion": "1.0",
+  "Description": "Reports game and savegame loading to the GameLoad service."
+}
