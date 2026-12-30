@@ -129,9 +129,7 @@ public class Worker(ILogger<Worker> log) : BackgroundService
         await Publish($"{Base}/load", load, false, stop);
 
         // A sensor per game and kind, so HA keeps a load time history for each
-        var key = "game_" + Regex.Replace($"{name}_{kind}".ToLowerInvariant(), "[^a-z0-9_-]", "_");
-        await AnnounceLoadSensor(key, $"{name} {kind} load time", $"{Base}/{key}", stop);
-        await Publish($"{Base}/{key}", load, true, stop);
+        await Publish(await AnnounceGameSensor(name, kind, stop), load, true, stop);
         lastCredit[(name, kind)] = Environment.TickCount64;
         return true;
     }
@@ -182,9 +180,20 @@ public class Worker(ILogger<Worker> log) : BackgroundService
             device = Device
         }), true, stop);
 
+    // Announces the sensor and returns the topic it reads
+    async Task<string> AnnounceGameSensor(string name, string kind, CancellationToken stop)
+    {
+        var key = "game_" + Regex.Replace($"{name}_{kind}".ToLowerInvariant(), "[^a-z0-9_-]", "_");
+        await AnnounceLoadSensor(key, $"{name} {kind} load time", $"{Base}/{key}", stop);
+        return $"{Base}/{key}";
+    }
+
     async Task Announce(CancellationToken stop)
     {
         await AnnounceLoadSensor("last_load", "Last load", $"{Base}/load", stop);
+        // Every game is known to HA from the start. Savegame sensors appear with the first such load.
+        foreach (var game in cfg.Games)
+            await AnnounceGameSensor(Path.GetFileNameWithoutExtension(game.Exe), "startup", stop);
         await Publish($"homeassistant/binary_sensor/gameload_{Pc}/service/config", JsonSerializer.Serialize(new
         {
             name = "Service",
