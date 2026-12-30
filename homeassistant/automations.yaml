@@ -1,0 +1,59 @@
+# Change: kidpc (PC name in lower case), the account e-mail, CHILD_ACCOUNT_ID, base.
+- alias: Game loading bonus
+  mode: queued
+  triggers:
+    - trigger: mqtt
+      topic: gameload/kidpc/load
+  conditions:
+    - "{{ trigger.payload_json.account | lower == 'child@example.com' }}"
+    - "{{ trigger.payload_json.event_id != states('input_text.gameload_last_event') }}"
+  actions:
+    - action: input_text.set_value
+      target: {entity_id: input_text.gameload_last_event}
+      data: {value: "{{ trigger.payload_json.event_id }}"}
+    - action: input_number.set_value
+      target: {entity_id: input_number.gameload_minutes}
+      data:
+        value: >
+          {{ min(45, states('input_number.gameload_minutes') | int
+             + max(0, min(15, (trigger.payload_json.seconds / 60) | round | int))) }}
+    - variables:
+        base: [180, 120, 120, 120, 120, 120, 180]  # minutes, Sunday first
+        day: "{{ now().isoweekday() % 7 }}"
+        total: "{{ base[day | int] + (states('input_number.gameload_minutes') | int // 15) * 15 }}"
+    - action: microsoft_family_safety.set_screentime_limit
+      data:
+        account_id: "CHILD_ACCOUNT_ID"
+        day_of_week: "{{ day | int }}"
+        hours: "{{ total | int // 60 }}"
+        minutes: "{{ total | int % 60 }}"
+
+- alias: Game loading bonus reset
+  triggers:
+    - trigger: time
+      at: "00:01:00"
+  actions:
+    - variables:
+        base: [180, 120, 120, 120, 120, 120, 180]
+        day: "{{ (now().isoweekday() - 1) % 7 }}"
+    - action: microsoft_family_safety.set_screentime_limit
+      data:
+        account_id: "CHILD_ACCOUNT_ID"
+        day_of_week: "{{ day | int }}"
+        hours: "{{ base[day | int] // 60 }}"
+        minutes: "{{ base[day | int] % 60 }}"
+    - action: input_number.set_value
+      target: {entity_id: input_number.gameload_minutes}
+      data: {value: 0}
+
+# Fires if the service is killed or the PC loses power or network
+- alias: Game loading service vanished
+  triggers:
+    - trigger: mqtt
+      topic: gameload/kidpc/status
+      payload: offline
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: Game loading service
+        message: kidpc went offline without stopping cleanly.

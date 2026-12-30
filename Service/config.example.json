@@ -1,0 +1,9 @@
+{
+  "Host": "homeassistant.local",
+  "Port": 1883,
+  "User": "gameload-kidpc",
+  "Password": "CHANGE-ME",
+  "GameExe": "C:\\Program Files\\KSP\\KSP_x64.exe",
+  "MaxSeconds": 900,
+  "CooldownMinutes": 20
+}

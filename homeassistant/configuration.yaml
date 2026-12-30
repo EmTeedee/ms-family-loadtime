@@ -1,0 +1,9 @@
+input_number:
+  gameload_minutes:
+    name: Loading minutes today
+    min: 0
+    max: 45
+    step: 1
+input_text:
+  gameload_last_event:
+    name: Last load event

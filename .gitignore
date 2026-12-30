@@ -1,0 +1,7 @@
+secrets.conf
+secrets.json
+config.json
+bin/
+obj/
+/.ai/local.md
+/.ai/**/*.local.md
